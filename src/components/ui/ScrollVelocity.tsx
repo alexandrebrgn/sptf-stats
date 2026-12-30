@@ -79,8 +79,10 @@ const FADE_MASK = `linear-gradient(to right, ${[
 ].join(', ')})`;
 
 const OUTLINE_STYLE: React.CSSProperties = {
-  WebkitTextFillColor: 'transparent',
-  WebkitTextStroke: 'max(1px, 0.028em) currentColor'
+  // Modifié : le remplissage couvre l'intérieur, sinon les tracés superposés de la police se voient.
+  WebkitTextFillColor: 'var(--background)',
+  WebkitTextStroke: 'max(2px, 0.056em) currentColor',
+  paintOrder: 'stroke fill'
 };
 
 function wrap(min: number, max: number, v: number): number {

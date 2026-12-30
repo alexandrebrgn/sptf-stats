@@ -1,3 +1,5 @@
-export default function Accueil() {
-  return <main className="conteneur py-16" />;
+import { PageAccueil } from "@/features/accueil/PageAccueil";
+
+export default function Page() {
+  return <PageAccueil />;
 }
