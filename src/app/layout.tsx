@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Figtree, Noto_Sans_JP, Noto_Sans_KR, Noto_Sans_SC, Unbounded } from "next/font/google";
 import { Suspense } from "react";
 import { Navigation } from "@/features/navigation/Navigation";
+import { PiedDePage } from "@/features/navigation/PiedDePage";
 import { NOM_DU_SITE } from "@/lib/site";
 import "./globals.css";
 
@@ -28,6 +29,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           <Navigation />
         </Suspense>
         {children}
+        <PiedDePage />
       </body>
     </html>
   );
