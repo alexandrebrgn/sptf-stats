@@ -12,6 +12,7 @@ const lister = () => (liste ??= [...new Set([fuseauDuNavigateur(), "UTC", ...Int
 export function PiedDePage() {
   const { fuseau, changerFuseau } = useEtat();
   const nonEnregistre = useEtat((s) => s.nonEnregistre);
+  const exemple = useEtat((s) => s.exemple);
   const connecte = useEtat((s) => s.compte.etat === "connecte");
   const enregistre = useEtat((s) => Boolean(s.profil?.fichier));
   const prevenirDepart = useEtat((s) => s.nonEnregistre && !s.enPartance);
@@ -29,7 +30,7 @@ export function PiedDePage() {
     <footer className="mt-auto border-t text-[15px] text-muted-foreground">
       <div className="conteneur flex flex-wrap items-center justify-between gap-x-8 gap-y-3 py-5">
         <p>
-          {nonEnregistre
+          {exemple ? "Exemple : ces écoutes et ces artistes sont inventés." : nonEnregistre
             ? connecte ? "Ces écoutes ne sont pas encore enregistrées." : "Rien n’est enregistré : actualiser la page efface tout."
             : enregistre ? "Ton historique est enregistré dans ton compte." : "Tes fichiers restent dans ton navigateur."}{" "}
           {nonEnregistre && comptesConfigures && (

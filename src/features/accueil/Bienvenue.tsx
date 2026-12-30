@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { styleBouton } from "@/components/Bouton";
 import { comptesConfigures } from "@/lib/supabase/configuration";
+import { VoirExemple } from "@/features/exemple/Exemple";
 import { Fond } from "./Fond";
 
 const ETAPES = [
@@ -21,6 +22,7 @@ export function Bienvenue() {
           </p>
           <div className="flex flex-wrap gap-3">
             <Link href="/import" className={styleBouton("principal", "min-h-14 text-lg")}>Déposer mes fichiers</Link>
+            <VoirExemple />
             {comptesConfigures && (
               <Link href="/compte" className={styleBouton("discret", "min-h-14 text-lg")}>Se connecter</Link>
             )}
