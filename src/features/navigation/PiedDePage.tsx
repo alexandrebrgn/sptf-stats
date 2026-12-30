@@ -1,7 +1,9 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useSyncExternalStore } from "react";
 import { fuseauDuNavigateur, useEtat } from "@/features/etat";
+import { comptesConfigures } from "@/lib/supabase/configuration";
 
 const jamais = () => () => {};
 let liste: string[] | null = null;
@@ -9,25 +11,32 @@ const lister = () => (liste ??= [...new Set([fuseauDuNavigateur(), "UTC", ...Int
 
 export function PiedDePage() {
   const { fuseau, changerFuseau } = useEtat();
-  const aDesDonnees = useEtat((s) => s.fichiers.length > 0);
+  const nonEnregistre = useEtat((s) => s.nonEnregistre);
+  const connecte = useEtat((s) => s.compte.etat === "connecte");
+  const enregistre = useEtat((s) => Boolean(s.profil?.fichier));
+  const prevenirDepart = useEtat((s) => s.nonEnregistre && !s.enPartance);
   // Le serveur ne connaît pas le fuseau : la liste n'apparaît que dans le navigateur.
   const fuseaux = useSyncExternalStore(jamais, lister, () => null);
 
   useEffect(() => {
-    if (!aDesDonnees) return;
+    if (!prevenirDepart) return;
     const prevenir = (e: BeforeUnloadEvent) => e.preventDefault();
     addEventListener("beforeunload", prevenir);
     return () => removeEventListener("beforeunload", prevenir);
-  }, [aDesDonnees]);
+  }, [prevenirDepart]);
 
   return (
     <footer className="mt-auto border-t text-[15px] text-muted-foreground">
       <div className="conteneur flex flex-wrap items-center justify-between gap-x-8 gap-y-3 py-5">
         <p>
-          {aDesDonnees
-            ? "Rien n’est enregistré : actualiser la page efface tout."
-            : "Tes fichiers restent dans ton navigateur."}
+          {nonEnregistre
+            ? connecte ? "Ces écoutes ne sont pas encore enregistrées." : "Rien n’est enregistré : actualiser la page efface tout."
+            : enregistre ? "Ton historique est enregistré dans ton compte." : "Tes fichiers restent dans ton navigateur."}{" "}
+          {nonEnregistre && comptesConfigures && (
+            <Link href="/compte" className="text-foreground underline">Enregistrer mes stats</Link>
+          )}
         </p>
+        <Link href="/confidentialite" className="underline hover:text-foreground">Confidentialité</Link>
         {fuseaux && (
           <label className="flex min-w-0 items-center gap-3">
             Fuseau horaire

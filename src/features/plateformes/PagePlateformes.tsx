@@ -10,7 +10,7 @@ import { AIDE_PLATEFORME } from "@/lib/spotify/plateformes";
 
 export function PagePlateformes() {
   const router = useRouter();
-  const { plateformes, choix, choixValide, basculer, validerChoix } = useEtat();
+  const { plateformes, choix, choixValide, nouvelles, basculer, validerChoix } = useEtat();
   if (!plateformes.length) return <SansDonnees />;
   const gardees = plateformes.filter((p) => choix.includes(p.nom));
   const somme = (l: typeof plateformes, k: "ecoutes" | "ms") => l.reduce((s, p) => s + p[k], 0);
@@ -59,6 +59,9 @@ export function PagePlateformes() {
                 ariaLabel={`${p.nom}, ${pluriel(p.ecoutes, "écoute")}`}
               />
               <b className={`text-xl tabular-nums transition-opacity ${garde ? "" : "opacity-50"}`}>{n(p.ecoutes)}</b>
+              {nouvelles.includes(p.nom) && !choixValide && (
+                <p className="col-span-2 pl-[42px] text-[15px] font-semibold text-highlight">Nouvelle depuis ton dernier import</p>
+              )}
               <p className="col-span-2 pl-[42px] text-[15px] text-muted-foreground">
                 {AIDE_PLATEFORME[p.nom] ?? "Appareil non reconnu, nom donné par Spotify"}.{" "}
                 {p.debut === p.fin ? `En ${nomMois(p.debut)}` : `De ${nomMois(p.debut)} à ${nomMois(p.fin)}`}.

@@ -3,7 +3,9 @@
 import Link from "next/link";
 import { useEffect, useRef } from "react";
 import { styleBouton } from "@/components/Bouton";
-import { n, pluriel } from "@/lib/format";
+import { enregistrer } from "@/features/compte/session";
+import { useEtat } from "@/features/etat";
+import { date, n, pluriel } from "@/lib/format";
 import type { Bilan } from "@/lib/spotify/controle";
 
 const LIGNES = [
@@ -13,7 +15,30 @@ const LIGNES = [
   ["invalides", "lignes illisibles"],
 ] as const;
 
+/** En mode compte : montrer ce qui change, puis demander l'accord avant tout envoi. */
+function Enregistrer() {
+  const { ajout, remplacer, nonEnregistre } = useEtat();
+  if (!nonEnregistre) return <Link href="/plateformes" className={styleBouton("principal", "justify-self-start")}>Choisir les plateformes</Link>;
+  const changement = !ajout
+    ? "Ton historique d’écoute sera envoyé et gardé dans ton compte. Tes fichiers d’origine restent chez toi."
+    : remplacer
+      ? `L’historique enregistré (${pluriel(ajout.avant, "écoute")}) sera remplacé par celui-ci (${pluriel(ajout.apres, "écoute")}).`
+      : ajout.nouvelles
+        ? `+ ${pluriel(ajout.nouvelles, "écoute")}, du ${date(ajout.debut)} au ${date(ajout.fin)}.`
+        : "Aucune nouvelle écoute : tout est déjà dans ton compte.";
+  return (
+    <div className="grid gap-4">
+      <p className="font-semibold">{changement}</p>
+      <div className="flex flex-wrap gap-3">
+        <Link href="/plateformes" onClick={() => void enregistrer()} className={styleBouton()}>Enregistrer et continuer</Link>
+        <Link href="/plateformes" className={styleBouton("discret")}>Continuer sans enregistrer</Link>
+      </div>
+    </div>
+  );
+}
+
 export function BilanImport({ bilan }: { bilan: Bilan }) {
+  const connecte = useEtat((s) => s.compte.etat === "connecte");
   const titre = useRef<HTMLHeadingElement>(null);
   useEffect(() => titre.current?.focus(), []);
   return (
@@ -54,7 +79,9 @@ export function BilanImport({ bilan }: { bilan: Bilan }) {
           </table>
         </div>
       </details>
-      {bilan.retenues ? (
+      {bilan.retenues && connecte ? (
+        <Enregistrer />
+      ) : bilan.retenues ? (
         <Link href="/plateformes" className={styleBouton("principal", "justify-self-start")}>Choisir les plateformes</Link>
       ) : (
         <p>Aucune écoute de plus de 30 secondes dans ces fichiers : il n’y a rien à analyser.</p>

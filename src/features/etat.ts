@@ -5,9 +5,35 @@ import type { Bilan, Controle, Reponses } from "@/lib/spotify/controle";
 import type { StatsAccueil } from "@/lib/stats/accueil";
 import type { StatPlateforme } from "@/lib/stats/plateformes";
 import { demander } from "@/workers/client";
-import type { Avancement, VueFichier } from "@/workers/protocole";
+import type { FichierImporte, Profil } from "@/lib/stockage/types";
+import type { Ajout, Avancement, VueFichier } from "@/workers/protocole";
+
+export type Compte =
+  /** Session pas encore vérifiée. */
+  | { etat: "inconnu" }
+  | { etat: "aucun" }
+  | { etat: "connecte"; id: string; email: string }
+  /** Les stats de la copie locale restent visibles, sans enregistrement possible. */
+  | { etat: "indisponible"; id?: string }
+  | { etat: "complet" };
 
 type Etat = {
+  compte: Compte;
+  profil: Profil | null;
+  sauvegarde: "aucune" | "en-cours" | "faite" | "echec";
+  messageSauvegarde: string | null;
+  /** Des écoutes affichées ne sont enregistrées nulle part. */
+  nonEnregistre: boolean;
+  /** Redirection de connexion en cours : ne pas demander de confirmer le départ. */
+  enPartance: boolean;
+  /** « Tout remplacer » au lieu de compléter. */
+  remplacer: boolean;
+  ajout: Ajout | null;
+  importes: FichierImporte[];
+  /** Fichiers importés avant la connexion, repris avec les stats de l'invité. */
+  repris: FichierImporte[];
+  /** Plateformes apparues avec le dernier import. */
+  nouvelles: string[];
   fichiers: VueFichier[];
   /** Fichiers déposés dont la lecture n'est pas finie. */
   enLecture: string[];
@@ -31,6 +57,10 @@ type Etat = {
   basculer: (plateforme: string, garder: boolean) => void;
   validerChoix: () => void;
   changerFuseau: (f: string) => Promise<void>;
+  verifier: () => Promise<void>;
+  choisirRemplacer: (r: boolean) => Promise<void>;
+  /** Affiche des plateformes venues du compte, avec les choix enregistrés. */
+  afficher: (p: StatPlateforme[], choisies?: Record<string, boolean>) => Promise<void>;
 };
 
 export const fuseauDuNavigateur = () => Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
@@ -40,8 +70,17 @@ export const useEtat = create<Etat>()((set, get) => {
   const signaler = (e: unknown) =>
     set({ erreur: e instanceof Error ? e.message : "Erreur inconnue", avancement: null, enLecture: [] });
 
+  const demande = () => {
+    const connus = get().profil?.imports.fichiers ?? [];
+    return {
+      reponses: get().reponses,
+      fuseau: fuseau(),
+      remplacer: get().remplacer,
+      deja: { empreintes: connus.map((f) => f.empreinte), noms: connus.map((f) => f.nom) },
+    };
+  };
   async function controler() {
-    set({ controle: await demander("controler", { reponses: get().reponses, fuseau: fuseau() }) });
+    set({ controle: await demander("controler", demande()) });
   }
 
   let calcul = 0;
@@ -53,6 +92,17 @@ export const useEtat = create<Etat>()((set, get) => {
   }
 
   return {
+    compte: { etat: "inconnu" },
+    profil: null,
+    sauvegarde: "aucune",
+    messageSauvegarde: null,
+    nonEnregistre: false,
+    enPartance: false,
+    remplacer: false,
+    ajout: null,
+    importes: [],
+    repris: [],
+    nouvelles: [],
     fichiers: [],
     enLecture: [],
     avancement: null,
@@ -68,7 +118,7 @@ export const useEtat = create<Etat>()((set, get) => {
 
     async ajouter(f) {
       if (!f.length) return;
-      set((s) => ({ enLecture: [...s.enLecture, ...f.map((x) => x.name)], erreur: null, bilan: null }));
+      set((s) => ({ enLecture: [...s.enLecture, ...f.map((x) => x.name)], erreur: null, bilan: null, nonEnregistre: true }));
       try {
         const fichiers = await demander("ajouter", { fichiers: f }, (avancement) => set({ avancement }));
         set({ fichiers, enLecture: [], avancement: null });
@@ -92,21 +142,26 @@ export const useEtat = create<Etat>()((set, get) => {
     async analyser() {
       set({ erreur: null });
       try {
-        const { bilan, plateformes } = await demander(
+        const { bilan, plateformes, ajout, importes } = await demander(
           "analyser",
-          { reponses: get().reponses, fuseau: fuseau() },
+          demande(),
           (avancement) => set({ avancement }),
         );
         // Les choix déjà faits sont repris ; une plateforme jamais vue est cochée.
         const { plateformes: avant, choix } = get();
         const connues = new Set(avant.map((p) => p.nom));
-        set({
+        set((s) => ({
           bilan,
+          ajout,
+          importes: [...s.repris, ...importes],
+          nouvelles: connues.size ? plateformes.map((p) => p.nom).filter((n) => !connues.has(n)) : [],
+          nonEnregistre: true,
+          sauvegarde: "aucune",
           plateformes,
           choix: plateformes.map((p) => p.nom).filter((n) => !connues.has(n) || choix.includes(n)),
           choixValide: false,
           avancement: null,
-        });
+        }));
         await recalculer();
       } catch (e) {
         signaler(e);
@@ -117,6 +172,18 @@ export const useEtat = create<Etat>()((set, get) => {
         choix: s.plateformes.map((p) => p.nom).filter((n) => (n === plateforme ? garder : s.choix.includes(n))),
       }));
       void recalculer().catch(signaler);
+    },
+    verifier: () => controler().catch(signaler),
+    async choisirRemplacer(remplacer) {
+      set({ remplacer, bilan: null });
+      await controler().catch(signaler);
+    },
+    async afficher(plateformes, choisies = {}) {
+      const noms = plateformes.map((p) => p.nom);
+      const choix = noms.filter((n) => choisies[n] ?? true);
+      // Une plateforme jamais vue, ou un choix devenu vide, repasse par l'écran de choix.
+      set({ plateformes, choix, choixValide: choix.length > 0 && noms.every((n) => n in choisies) });
+      await recalculer();
     },
     validerChoix: () => set({ choixValide: true }),
     async changerFuseau(f) {

@@ -93,6 +93,8 @@ function Carte({ q, ajouter }: { q: Question; ajouter: () => void }) {
 export function Verification({ controle, ajouter }: { controle: Controle; ajouter: () => void }) {
   const { analyser, avancement } = useEtat();
   const reponses = useEtat((s) => s.reponses);
+  const enregistre = useEtat((s) => Boolean(s.profil?.fichier));
+  const { remplacer, choisirRemplacer } = useEtat();
   const restantes = controle.questions.filter((q) => !(q.id in reponses)).length;
   return (
     <section aria-labelledby="verif" className="grid gap-6">
@@ -117,6 +119,17 @@ export function Verification({ controle, ajouter }: { controle: Controle; ajoute
             <Carte key={q.id} q={q} ajouter={ajouter} />
           ))}
         </ul>
+      )}
+      {enregistre && (
+        <label className="flex items-start gap-3 rounded-xl border bg-card p-5">
+          <input type="checkbox" checked={remplacer} onChange={(e) => void choisirRemplacer(e.target.checked)} className="mt-1 size-5 accent-primary" />
+          <span>
+            <strong>Tout remplacer</strong>
+            <span className="block text-muted-foreground">
+              Ces fichiers prennent la place de l’historique enregistré, au lieu de le compléter. Les écoutes absentes de ces fichiers seront perdues.
+            </span>
+          </span>
+        </label>
       )}
       <div className="flex flex-wrap items-center gap-4">
         <Bouton disabled={!controle.pret || !!avancement} onClick={() => void analyser()}>
