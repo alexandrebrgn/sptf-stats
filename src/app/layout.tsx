@@ -2,7 +2,9 @@ import type { Metadata, Viewport } from "next";
 import { Figtree, Noto_Sans_JP, Noto_Sans_KR, Noto_Sans_SC, Unbounded } from "next/font/google";
 import { Suspense } from "react";
 import { Demarrage } from "@/features/compte/Demarrage";
+import { BandeauExemple } from "@/features/exemple/Exemple";
 import { EtatSauvegarde } from "@/features/compte/EtatSauvegarde";
+import { FenetreFiche } from "@/features/fiche/FenetreFiche";
 import { Navigation } from "@/features/navigation/Navigation";
 import { PiedDePage } from "@/features/navigation/PiedDePage";
 import { NOM_DU_SITE } from "@/lib/site";
@@ -32,7 +34,11 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         </Suspense>
         <Demarrage />
         <EtatSauvegarde />
+        <BandeauExemple />
         {children}
+        <Suspense>
+          <FenetreFiche />
+        </Suspense>
         <PiedDePage />
       </body>
     </html>
