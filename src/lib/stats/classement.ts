@@ -26,8 +26,23 @@ function plusFrequent(compte: Map<string, number>): string {
   return meilleur;
 }
 
+type Groupes = {
+  groupe: Int32Array;
+  cles: string[];
+  /** Nom affiché de chaque version, nettoyé. */
+  noms: string[];
+};
+/** L'historique ne change jamais une fois construit : ses groupes se calculent une seule fois. */
+const cache = new WeakMap<Historique, Partial<Record<Genre, Groupes>>>();
+
 /** Numéro de groupe de chaque version : titre fusionné, artiste ou album. */
-export function grouper(h: Historique, genre: Genre): { groupe: Int32Array; cles: string[] } {
+export function grouper(h: Historique, genre: Genre): Groupes {
+  let connus = cache.get(h);
+  if (!connus) cache.set(h, (connus = {}));
+  return (connus[genre] ??= calculerGroupes(h, genre));
+}
+
+function calculerGroupes(h: Historique, genre: Genre): Groupes {
   const positions = new Map<string, number>();
   const groupe = Int32Array.from(h.versions, ([, , artiste, album], v) => {
     const cle =
@@ -36,7 +51,10 @@ export function grouper(h: Historique, genre: Genre): { groupe: Int32Array; cles
     if (g === undefined) positions.set(cle, (g = positions.size));
     return g;
   });
-  return { groupe, cles: [...positions.keys()] };
+  const noms = h.versions.map(([, titre, artiste, album]) =>
+    genre === "titre" ? nettoyerTitre(titre) : genre === "artiste" ? artiste : nettoyerAlbum(album),
+  );
+  return { groupe, cles: [...positions.keys()], noms };
 }
 
 /** Écoutes, puis jours d'écoute, puis écoute la plus récente. */
@@ -56,7 +74,7 @@ export function classer(
   genre: Genre,
   tri: Tri = "ecoutes",
 ): Ligne[] {
-  const { groupe, cles } = grouper(h, genre);
+  const { groupe, cles, noms: nomsDe } = grouper(h, genre);
   type Cumul = { g: number; ecoutes: number; jours: Set<number>; ms: number; derniere: number; versions: Map<number, number> };
   const cumuls = new Map<number, Cumul>();
   for (let i = 0; i < positions.length; i++) {
@@ -78,8 +96,8 @@ export function classer(
       const ids = new Map<string, number>();
       const ajouter = (m: Map<string, number>, s: string, n: number) => m.set(s, (m.get(s) ?? 0) + n);
       for (const [v, n] of c.versions) {
-        const [id, titre, artiste, album] = h.versions[v];
-        ajouter(noms, genre === "titre" ? nettoyerTitre(titre) : genre === "artiste" ? artiste : nettoyerAlbum(album), n);
+        const [id, , artiste] = h.versions[v];
+        ajouter(noms, nomsDe[v], n);
         ajouter(artistes, artiste, n);
         ajouter(ids, id, n);
       }
