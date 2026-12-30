@@ -112,7 +112,7 @@ Limites relevées le 29 décembre 2026, à revérifier : 1 Go de fichiers, 500 M
 - Un projet gratuit est mis en pause après une semaine sans activité. Le site doit alors dire « Les comptes sont momentanément indisponibles » et laisser le mode invité fonctionner.
 
 ### Base et sécurité
-- Bucket privé `historiques`, un fichier par personne : `{user_id}/historique.v1.json.gz`.
+- Bucket privé `historiques`, un fichier par personne : `{user_id}/historique.v1.<id>.json.gz`, désigné par `profils.fichier` (détail dans `docs/supabase.md`).
 - Table `profils` : `user_id`, `reglages` (jsonb : appareils, fuseau, genres corrigés, choix de Redécouverte), `imports` (jsonb : liste des fichiers déjà importés, trous confirmés), `taille_octets`, `version_format`, `maj_le`.
 - RLS activé partout : chacun lit, écrit et supprime **uniquement** ses lignes et son dossier.
 - Écrire un test avec deux comptes qui prouve que A ne peut ni lire, ni modifier, ni supprimer les données de B.
@@ -382,7 +382,7 @@ Pour chaque titre, à partir des écoutes valables sur les appareils choisis :
 | Mesure | Définition |
 |---|---|
 | `total` | Nombre d'écoutes |
-| `pic` | Plus grand nombre d'écoutes sur 30 jours glissants |
+| `pic` | Plus grand nombre d'écoutes sur 30 jours calendaires glissants ; à égalité, la première période |
 | `joursPic` | Jours différents avec écoute pendant ce pic |
 | `concentration` | `pic / total` |
 | `reste` | Écoutes après la fin du pic, divisées par `pic` |
@@ -426,7 +426,7 @@ Deux points essentiels :
 Les titres 4 et 5 ont le même score. Départager par pic, puis par nombre total, puis par dernière écoute la plus ancienne.
 
 ### À ajouter
-- **Lassitude :** compter les passages de moins de 30 s dans les 60 jours après le pic. S'il y en a beaucoup, afficher « tu le zappais » et baisser le score. À calibrer sur les données, puis à documenter ici.
+- **Lassitude :** compter les passages de moins de 30 s dans les 60 jours après le pic. S'il y en a beaucoup, afficher « tu le zappais » et baisser le score. Calibré sur mon export : au moins 4 passages **et** au moins 40 % du pic, soit 6 titres sur 31 ; le score est alors multiplié par 0,8. L'ordre des cinq premiers ci-dessus est celui du score **avant** lassitude.
 - **Réglage simple :** « Strict », « Équilibré » (les seuils ci-dessus), « Large » (`concentrationMin: 0.5`, `resteMax: 0.5`, soit 55 titres).
 - **Second rayon, « Grands favoris oubliés » :** plus de `totalMax` écoutes, avec les mêmes conditions de silence. Résultat attendu : 34 titres, dont All The Time (114 écoutes) en tête.
 
