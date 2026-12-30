@@ -31,7 +31,7 @@ test("du dépôt aux stats, sans aucun envoi", async ({ page }) => {
 
   await expect(page.getByRole("heading", { level: 1 })).toContainText("Sept mois d’écoute");
   await page.getByRole("slider", { name: /Disque/ }).press("Home");
-  await expect(page.getByText("1 janvier 2023 : 2 écoutes")).toBeVisible();
+  await expect(page.getByText("1er janvier 2023 : 2 écoutes")).toBeVisible();
   expect(await largeurDepassee(page)).toBe(0);
   expect(await page.evaluate(async () => [localStorage.length, (await indexedDB.databases()).length])).toEqual([0, 0]);
   expect({ erreurs, envois }).toEqual({ erreurs: [], envois: [] });

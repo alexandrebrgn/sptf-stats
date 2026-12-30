@@ -40,6 +40,12 @@ test("captures", async ({ page }, info) => {
   await page.waitForTimeout(300);
   await photo("5-accueil");
   expect(await largeurDepassee(page)).toBe(0);
+  for (const [i, lien] of ["Titres", "Artistes", "Évolution", "Redécouverte", "Genres", "Moments"].entries()) {
+    await page.getByRole("navigation", { name: "Pages", exact: true }).getByRole("link", { name: lien, exact: true }).click();
+    await page.waitForTimeout(1300);
+    await photo(`${6 + i}-${lien.normalize("NFD").replace(/[^a-z]/gi, "").toLowerCase()}`, lien !== "Titres" && lien !== "Artistes" && lien !== "Genres");
+    expect(await largeurDepassee(page), lien).toBe(0);
+  }
 });
 
 for (const [nom, debut, jours] of [["15-ans", "2010-03-01T06:00:00Z", 5400], ["un-mois", "2026-05-03T06:00:00Z", 28]] as const) {
