@@ -1,7 +1,7 @@
 "use client";
 
 import type { User } from "@supabase/supabase-js";
-import { fuseauDuNavigateur, useEtat } from "@/features/etat";
+import { fuseauDuNavigateur, SANS_PREFERENCES, useEtat } from "@/features/etat";
 import { copieLocale, toutEffacer, transfert } from "@/lib/stockage/local";
 import { stockageMemoire } from "@/lib/stockage/memoire";
 import { Conflit, type FichierImporte, type Imports, type Profil, type Reglages, SiteComplet, type Stockage } from "@/lib/stockage/types";
@@ -38,6 +38,8 @@ const VIDE = {
   choix: [],
   choixValide: false,
   accueil: null,
+  preferences: SANS_PREFERENCES,
+  exemple: false,
 } as const;
 
 async function toutVider() {
@@ -80,6 +82,7 @@ async function ouvrirCompte(user: User, garderEcran: boolean) {
 
 async function afficher(octets: Uint8Array<ArrayBuffer>, profil: Profil) {
   if (profil.reglages.fuseau) ecrire({ fuseau: profil.reglages.fuseau });
+  reprendrePreferences(profil.reglages);
   const reponses = Object.fromEntries((profil.imports.trous ?? []).map((id) => [id, "normal"]));
   const plateformes = await demander("charger", { octets, fuseau: fuseau() });
   // Des fichiers déposés pendant le chargement sont gardés, et revérifiés avec l'historique du compte.
@@ -87,6 +90,18 @@ async function afficher(octets: Uint8Array<ArrayBuffer>, profil: Profil) {
   ecrire((e) => ({ profil, reponses: { ...reponses, ...e.reponses }, nonEnregistre: enAttente, bilan: null }));
   await lire().afficher(plateformes, profil.reglages.plateformes);
   if (enAttente) await lire().verifier();
+}
+
+/** Réunit avec les choix déjà faits à l'écran. */
+function reprendrePreferences({ genres = {}, masques = [], aReecouter = [] }: Reglages) {
+  const { preferences: p } = lire();
+  ecrire({
+    preferences: {
+      genres: { ...genres, ...p.genres },
+      masques: [...new Set([...masques, ...p.masques])],
+      aReecouter: [...new Set([...aReecouter, ...p.aReecouter])],
+    },
+  });
 }
 
 let demarrage: Promise<void> | null = null;
@@ -154,6 +169,7 @@ export function terminerConnexion(params: URLSearchParams): Promise<string> {
       nonEnregistre: true,
       reponses: { ...Object.fromEntries((garde.imports.trous ?? []).map((id) => [id, "normal"])), ...e.reponses },
     }));
+    reprendrePreferences(garde.reglages);
     if (garde.reglages.fuseau) await lire().changerFuseau(garde.reglages.fuseau);
     ecrire({ fichiers: await demander("recevoir", { octets: garde.octets }) });
     // Un historique existe déjà : la personne vérifie d'abord ce que la réunion change.
@@ -173,9 +189,10 @@ const trousNormaux = () => {
 };
 
 function reglagesActuels(): Reglages {
-  const { plateformes, choix, choixValide, profil, fuseau: f } = lire();
+  const { plateformes, choix, choixValide, profil, fuseau: f, preferences } = lire();
   return {
     ...profil?.reglages,
+    ...preferences,
     ...(f && { fuseau: f }),
     ...(choixValide && {
       plateformes: {
@@ -193,7 +210,7 @@ const ESSAIS = 3;
 export async function enregistrer() {
   const { compte, sauvegarde, bilan } = lire();
   // Sans bilan, les fichiers déposés n'ont pas été contrôlés : rien à enregistrer.
-  if (compte.etat !== "connecte" || sauvegarde === "en-cours" || !bilan) return;
+  if (compte.etat !== "connecte" || sauvegarde === "en-cours" || !bilan || lire().exemple) return;
   ecrire({ sauvegarde: "en-cours", messageSauvegarde: null });
   try {
     let profil = lire().profil!;
@@ -251,7 +268,7 @@ async function enregistrerReglages() {
 export function suivreReglages() {
   let attente: ReturnType<typeof setTimeout> | undefined;
   const arreter = useEtat.subscribe((s, avant) => {
-    if (s.choix === avant.choix && s.choixValide === avant.choixValide && s.fuseau === avant.fuseau) return;
+    if (s.choix === avant.choix && s.choixValide === avant.choixValide && s.fuseau === avant.fuseau && s.preferences === avant.preferences) return;
     clearTimeout(attente);
     attente = setTimeout(() => void enregistrerReglages().catch(() => {}), 700);
   });

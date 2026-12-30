@@ -4,6 +4,11 @@ export type Reglages = {
   /** Choix par plateforme. Une plateforme absente n'a encore jamais été vue. */
   plateformes?: Record<string, boolean>;
   fuseau?: string;
+  /** Style corrigé, par clé d'artiste. */
+  genres?: Record<string, string>;
+  /** Page Redécouverte : identifiants des titres. */
+  masques?: string[];
+  aReecouter?: string[];
 };
 export type Imports = { fichiers?: FichierImporte[]; /** Trous confirmés comme normaux. */ trous?: string[] };
 

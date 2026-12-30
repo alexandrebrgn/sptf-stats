@@ -17,6 +17,9 @@ export type Compte =
   | { etat: "indisponible"; id?: string }
   | { etat: "complet" };
 
+export type Preferences = { genres: Record<string, string>; masques: string[]; aReecouter: string[] };
+export const SANS_PREFERENCES: Preferences = { genres: {}, masques: [], aReecouter: [] };
+
 type Etat = {
   compte: Compte;
   profil: Profil | null;
@@ -50,6 +53,12 @@ type Etat = {
   /** Null tant que le navigateur n'a pas donné le sien. */
   fuseau: string | null;
   accueil: StatsAccueil | null;
+  /** Choix faits dans les pages. Gardés dans le compte, perdus à l'actualisation sinon. */
+  preferences: Preferences;
+  /** Données inventées à l'écran : jamais enregistrées. */
+  exemple: boolean;
+  montrerExemple: () => Promise<void>;
+  quitterExemple: () => Promise<void>;
   ajouter: (f: File[]) => Promise<void>;
   retirer: (cle: string) => Promise<void>;
   repondre: (id: string, valeur: string) => Promise<void>;
@@ -57,6 +66,9 @@ type Etat = {
   basculer: (plateforme: string, garder: boolean) => void;
   validerChoix: () => void;
   changerFuseau: (f: string) => Promise<void>;
+  classerArtiste: (cle: string, style: string | null) => void;
+  /** Ajoute ou retire un titre de « ne plus proposer » ou « à réécouter ». */
+  marquer: (liste: "masques" | "aReecouter", id: string) => void;
   verifier: () => Promise<void>;
   choisirRemplacer: (r: boolean) => Promise<void>;
   /** Affiche des plateformes venues du compte, avec les choix enregistrés. */
@@ -115,9 +127,28 @@ export const useEtat = create<Etat>()((set, get) => {
     choixValide: false,
     fuseau: null,
     accueil: null,
+    preferences: SANS_PREFERENCES,
+    exemple: false,
 
+    async montrerExemple() {
+      const { FICHIER_EXEMPLE, GENRES_EXEMPLE, creerExemple } = await import("@/data/exemple");
+      const fichier = new File([JSON.stringify(creerExemple(Date.now()))], FICHIER_EXEMPLE);
+      await get().ajouter([fichier]);
+      await get().analyser();
+      if (!get().plateformes.length) return;
+      set({ exemple: true, nonEnregistre: false, choixValide: true, preferences: { ...SANS_PREFERENCES, genres: GENRES_EXEMPLE } });
+    },
+    async quitterExemple() {
+      await demander("vider", {});
+      set({
+        exemple: false, fichiers: [], reponses: {}, controle: null, bilan: null, ajout: null, importes: [], nouvelles: [],
+        plateformes: [], choix: [], choixValide: false, accueil: null, preferences: SANS_PREFERENCES, nonEnregistre: false,
+      });
+    },
     async ajouter(f) {
       if (!f.length) return;
+      // Les vrais fichiers ne se mélangent jamais à l'exemple.
+      if (get().exemple) await get().quitterExemple();
       set((s) => ({ enLecture: [...s.enLecture, ...f.map((x) => x.name)], erreur: null, bilan: null, nonEnregistre: true }));
       try {
         const fichiers = await demander("ajouter", { fichiers: f }, (avancement) => set({ avancement }));
@@ -173,6 +204,18 @@ export const useEtat = create<Etat>()((set, get) => {
       }));
       void recalculer().catch(signaler);
     },
+    classerArtiste: (cle, style) =>
+      set((s) => {
+        const genres = { ...s.preferences.genres };
+        if (style === null) delete genres[cle];
+        else genres[cle] = style;
+        return { preferences: { ...s.preferences, genres } };
+      }),
+    marquer: (liste, id) =>
+      set((s) => {
+        const avant = s.preferences[liste];
+        return { preferences: { ...s.preferences, [liste]: avant.includes(id) ? avant.filter((x) => x !== id) : [...avant, id] } };
+      }),
     verifier: () => controler().catch(signaler),
     async choisirRemplacer(remplacer) {
       set({ remplacer, bilan: null });
