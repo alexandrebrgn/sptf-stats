@@ -32,6 +32,8 @@ export function texteConstat(k: Constat): string {
   switch (k.type) {
     case "copie":
       return `« ${k.nom} » est une copie de « ${k.de} », je l’ai ignorée.`;
+    case "connu":
+      return `« ${k.nom} » est déjà dans ton historique enregistré.`;
     case "inclus":
       return `Tout le contenu de « ${k.nom} » est déjà dans « ${k.de} », plus complet. J’ai gardé le second.`;
     case "reunis":

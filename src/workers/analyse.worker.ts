@@ -1,18 +1,46 @@
 import { construireHistorique, type Historique } from "@/lib/historique/historique";
 import { REGLAGES } from "@/lib/reglages";
 import { ouvrirArchive } from "@/lib/spotify/archive";
+import { compresser, decompresser } from "@/lib/historique/format";
 import { controler, reunir } from "@/lib/spotify/controle";
 import { creerFuseau, type Fuseau } from "@/lib/spotify/dates";
+import { cleEcoute, retirerDoublons } from "@/lib/spotify/doublons";
 import { estJson, estVideo, estZip, lireContenu } from "@/lib/spotify/lire";
-import type { FichierLu, Raison } from "@/lib/spotify/types";
+import type { Ecoute, FichierLu, FichierValide, Raison } from "@/lib/spotify/types";
+import { estValable } from "@/lib/spotify/valable";
+import type { FichierImporte } from "@/lib/stockage/types";
 import { calculerAccueil } from "@/lib/stats/accueil";
 import { listerPlateformes } from "@/lib/stats/plateformes";
-import type { Action, Avancement, Demandes, Reponse, Requete, VueFichier } from "./protocole";
+import type { Action, Ajout, Avancement, Demandes, Reponse, Requete, VueFichier } from "./protocole";
 
 /** Tout l'historique vit ici, en mémoire : rien n'est écrit ni envoyé. */
 let fichiers: FichierLu[] = [];
 let historique: Historique | null = null;
+/** Écoutes derrière `historique`, avec les textes d'origine : c'est ce qu'on enregistre. */
+let courantes: Ecoute[] = [];
+/** Historique du compte, vu comme un fichier : il passe par les mêmes contrôles que les autres. */
+let enregistre: FichierValide | null = null;
 let compteur = 0;
+
+const INTERNE = "interne:";
+const enFichier = (nom: string, ecoutes: Ecoute[]): FichierValide => ({
+  cle: `${INTERNE}${nom}`,
+  nom,
+  modifieLe: null,
+  empreinte: `${INTERNE}${nom}`,
+  etat: "valide",
+  ecoutes,
+  lues: ecoutes.length,
+  invalides: 0,
+  datesImpossibles: 0,
+});
+const enregistreDepuis = (e: Ecoute[]) => (e.length ? enFichier("Ton historique enregistré", e) : null);
+const tous = (remplacer: boolean) => (enregistre && !remplacer ? [enregistre, ...fichiers] : fichiers);
+
+function installer(ecoutes: Ecoute[]) {
+  historique = construireHistorique(ecoutes);
+  courantes = ecoutes;
+}
 
 const fuseaux = new Map<string, Fuseau>();
 const fuseauDe = (nom: string) => {
@@ -91,21 +119,78 @@ const actions: {
     fichiers = fichiers.filter((f) => f.cle !== cle);
     return fichiers.map(vue);
   },
-  async controler({ reponses, fuseau }) {
-    return controler(fichiers, reponses, fuseauDe(fuseau));
+  async controler({ reponses, fuseau, deja, remplacer }) {
+    // Sans nouveau fichier, il n'y a rien à vérifier.
+    if (!fichiers.some((f) => f.etat === "valide")) return null;
+    return controler(tous(remplacer), reponses, fuseauDe(fuseau), remplacer ? undefined : deja);
   },
-  async analyser({ reponses, fuseau }, avancer) {
+  async analyser({ reponses, fuseau, deja, remplacer }, avancer) {
     avancer({ etape: "nettoyage", part: 0 });
-    const controle = controler(fichiers, reponses, fuseauDe(fuseau));
+    const controle = controler(tous(remplacer), reponses, fuseauDe(fuseau), remplacer ? undefined : deja);
     if (!controle?.pret) throw new Error("Le contrôle des fichiers n'est pas terminé");
-    const { ecoutes, bilan } = reunir(fichiers, controle.gardes);
+    const { ecoutes, bilan } = reunir(tous(remplacer), controle.gardes);
     if (!bilan.juste) throw new Error("Le total des lignes ne correspond pas");
+    const zone = fuseauDe(fuseau);
+    let ajout: Ajout | null = null;
+    if (enregistre) {
+      const connues = new Set(enregistre.ecoutes.map(cleEcoute));
+      const avant = enregistre.ecoutes.filter(estValable).length;
+      ajout = { avant, apres: bilan.retenues, nouvelles: 0, debut: Infinity, fin: -Infinity };
+      for (const e of ecoutes) {
+        if (!estValable(e) || connues.has(cleEcoute(e))) continue;
+        ajout.nouvelles++;
+        ajout.debut = Math.min(ajout.debut, e.t);
+        ajout.fin = Math.max(ajout.fin, e.t);
+      }
+      // Un ajout ne supprime jamais d'écoutes.
+      if (!remplacer && ajout.apres !== avant + ajout.nouvelles) throw new Error("Des écoutes enregistrées manqueraient");
+      if (ajout.nouvelles) Object.assign(ajout, { debut: zone.jour(ajout.debut), fin: zone.jour(ajout.fin) });
+    }
     avancer({ etape: "calcul", part: 0.4 });
-    const nouveau = construireHistorique(ecoutes);
+    installer(ecoutes);
     avancer({ etape: "calcul", part: 0.9 });
-    const plateformes = listerPlateformes(nouveau, fuseauDe(fuseau));
-    historique = nouveau;
-    return { bilan, plateformes };
+    const ajouteLe = new Date().toISOString();
+    const importes: FichierImporte[] = fichiers.flatMap((f) => {
+      if (f.etat !== "valide" || !controle.gardes.includes(f.cle) || f.cle.startsWith(INTERNE)) return [];
+      let [debut, fin] = [Infinity, -Infinity];
+      for (const { t } of f.ecoutes) [debut, fin] = [Math.min(debut, t), Math.max(fin, t)];
+      return [{ nom: f.nom, empreinte: f.empreinte, debut, fin, lignes: f.lues, ajouteLe }];
+    });
+    return { bilan, plateformes: listerPlateformes(exiger(), zone), ajout, importes };
+  },
+  async charger({ octets, fuseau }) {
+    const ecoutes = await decompresser(octets);
+    enregistre = enregistreDepuis(ecoutes);
+    installer(ecoutes);
+    return listerPlateformes(exiger(), fuseauDe(fuseau));
+  },
+  async recevoir({ octets }) {
+    const ecoutes = await decompresser(octets);
+    const recu = enFichier("Tes stats avant la connexion", ecoutes);
+    fichiers = [...fichiers.filter((f) => f.cle !== recu.cle), recu];
+    return fichiers.map(vue);
+  },
+  async exporter() {
+    exiger();
+    return compresser(courantes);
+  },
+  async reunir({ octets, fuseau }) {
+    const distantes = await decompresser(octets);
+    enregistre = enregistreDepuis(distantes);
+    installer(retirerDoublons([...distantes, ...courantes]).gardees);
+    return listerPlateformes(exiger(), fuseauDe(fuseau));
+  },
+  async valider() {
+    enregistre = enregistreDepuis(courantes.filter((e) => e.titre !== null));
+    fichiers = [];
+    return null;
+  },
+  async vider() {
+    fichiers = [];
+    courantes = [];
+    enregistre = null;
+    historique = null;
+    return null;
   },
   async plateformes({ fuseau }) {
     return listerPlateformes(exiger(), fuseauDe(fuseau));

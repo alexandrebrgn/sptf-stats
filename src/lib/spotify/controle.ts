@@ -18,6 +18,7 @@ export type Question =
 
 export type Constat =
   | { type: "copie"; nom: string; de: string }
+  | { type: "connu"; nom: string }
   | { type: "inclus"; nom: string; de: string }
   | { type: "reunis"; a: string; b: string; communes: number }
   | { type: "nom-manquant"; noms: string[] }
@@ -89,8 +90,11 @@ export function chercherTrous(ecoutes: readonly Ecoute[]): { debut: number; fin:
 
 const paire = (a: string, b: string) => [a, b].sort().join("+");
 
+/** Ce que le compte sait déjà des imports précédents. */
+export type DejaImportes = { empreintes: string[]; noms: string[] };
+
 /** Contrôle les fichiers entre eux. À relancer après chaque ajout, retrait ou réponse. */
-export function controler(fichiers: readonly FichierLu[], reponses: Reponses, fuseau: Fuseau): Controle | null {
+export function controler(fichiers: readonly FichierLu[], reponses: Reponses, fuseau: Fuseau, deja?: DejaImportes): Controle | null {
   const infos = fichiers
     .filter(estLisible)
     .map((f) => ({ f, base: nomDeBase(f.nom), cles: new Set(f.ecoutes.map(cleEcoute)), ...bornes(f.ecoutes) }))
@@ -105,6 +109,11 @@ export function controler(fichiers: readonly FichierLu[], reponses: Reponses, fu
   // 1. Copies exactes, quel que soit le nom.
   const empreintes = new Map<string, string>();
   for (const { f } of infos) {
+    if (deja?.empreintes.includes(f.empreinte)) {
+      constats.push({ type: "connu", nom: f.nom });
+      ecartes.add(f.cle);
+      continue;
+    }
     const original = empreintes.get(f.empreinte);
     if (original !== undefined) {
       constats.push({ type: "copie", nom: f.nom, de: original });
@@ -180,7 +189,7 @@ export function controler(fichiers: readonly FichierLu[], reponses: Reponses, fu
     for (let a = anneeDe(d); a <= anneeDe(f); a++) if (d < jourDe(a) && f >= jourDe(a + 1)) anneesManquantes.push(a);
     questions.push({ type: "trou", id: `trou:${trou.debut}-${trou.fin}`, debut: d, fin: f, anneesPresentes, anneesManquantes });
   }
-  const manquants = indicesDeNom(gardes.map((x) => x.f.nom));
+  const manquants = indicesDeNom([...gardes.map((x) => x.f.nom), ...(deja?.noms ?? [])]);
   if (manquants.length) constats.push({ type: "nom-manquant", noms: manquants });
   const dates = gardes.flatMap((x) => x.f.modifieLe ?? []);
   if (dates.length) {
