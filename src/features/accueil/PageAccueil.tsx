@@ -10,6 +10,7 @@ import { useCalme } from "@/features/calme";
 import { useEtat } from "@/features/etat";
 import { duree, enLettres, heures, majuscule } from "@/lib/format";
 import type { StatsAccueil } from "@/lib/stats/accueil";
+import { ApercuRedecouverte } from "@/features/redecouverte/Apercu";
 import { Annees } from "./Annees";
 import { Bienvenue } from "./Bienvenue";
 import { Courbe } from "./Courbe";
@@ -75,6 +76,7 @@ function Stats({ s }: { s: StatsAccueil }) {
       <Bandeau artistes={s.topArtistes.map((a) => a.nom)} />
       <Courbe mois={s.mois} record={s.moisRecord} />
       <Annees annees={s.annees} />
+      <ApercuRedecouverte />
       <Tops titres={s.topTitres} artistes={s.topArtistes} albums={s.topAlbums} />
     </main>
   );
