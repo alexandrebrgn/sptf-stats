@@ -1,6 +1,14 @@
 import type { Bilan, Controle, DejaImportes, Reponses } from "@/lib/spotify/controle";
 import type { Raison } from "@/lib/spotify/types";
 import type { FichierImporte, Octets } from "@/lib/stockage/types";
+import type { Evolution, Serie } from "@/lib/stats/evolution";
+import type { Fiche } from "@/lib/stats/fiche";
+import type { DetailGenre, Genres } from "@/lib/stats/genres";
+import type { Corrections } from "@/lib/stats/styles";
+import type { Moments } from "@/lib/stats/moments";
+import type { Niveau, Redecouverte } from "@/lib/stats/redecouverte";
+import type { DemandeTop, Top } from "@/lib/stats/tops";
+import type { Genre } from "@/lib/stats/classement";
 import type { StatsAccueil } from "@/lib/stats/accueil";
 import type { StatPlateforme } from "@/lib/stats/plateformes";
 
@@ -18,6 +26,9 @@ export type VueFichier = {
 /** Ce qu'un import change par rapport à l'historique enregistré. */
 export type Ajout = { avant: number; apres: number; nouvelles: number; debut: number; fin: number };
 type Controler = { reponses: Reponses; fuseau: string; deja: DejaImportes; /** « Tout remplacer » : ignorer l'historique enregistré. */ remplacer: boolean };
+
+/** Commun à tous les calculs de pages. */
+export type Filtre = { plateformes: string[]; fuseau: string };
 
 export type Demandes = {
   ajouter: { entree: { fichiers: File[] }; sortie: VueFichier[] };
@@ -38,7 +49,15 @@ export type Demandes = {
   valider: { entree: Record<never, never>; sortie: null };
   vider: { entree: Record<never, never>; sortie: null };
   plateformes: { entree: { fuseau: string }; sortie: StatPlateforme[] };
-  accueil: { entree: { plateformes: string[]; fuseau: string }; sortie: StatsAccueil | null };
+  accueil: { entree: Filtre; sortie: StatsAccueil | null };
+  top: { entree: Filtre & DemandeTop; sortie: Top };
+  fiche: { entree: Filtre & { genre: Genre; reference: string }; sortie: Fiche | null };
+  redecouverte: { entree: Filtre & { niveau: Niveau }; sortie: Redecouverte };
+  evolution: { entree: Filtre; sortie: Evolution };
+  comparaison: { entree: Filtre & { artistes: string[] }; sortie: Serie[] };
+  genres: { entree: Filtre & { corrections: Corrections }; sortie: Genres };
+  genre: { entree: Filtre & { corrections: Corrections; nom: string; page: number }; sortie: DetailGenre | null };
+  moments: { entree: Filtre; sortie: Moments | null };
 };
 export type Action = keyof Demandes;
 

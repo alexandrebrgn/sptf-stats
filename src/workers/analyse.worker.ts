@@ -9,6 +9,12 @@ import { estJson, estVideo, estZip, lireContenu } from "@/lib/spotify/lire";
 import type { Ecoute, FichierLu, FichierValide, Raison } from "@/lib/spotify/types";
 import { estValable } from "@/lib/spotify/valable";
 import type { FichierImporte } from "@/lib/stockage/types";
+import { calculerEvolution, comparerArtistes } from "@/lib/stats/evolution";
+import { calculerFiche } from "@/lib/stats/fiche";
+import { calculerGenres, detaillerGenre } from "@/lib/stats/genres";
+import { calculerMoments } from "@/lib/stats/moments";
+import { redecouvrir } from "@/lib/stats/redecouverte";
+import { calculerTop } from "@/lib/stats/tops";
 import { calculerAccueil } from "@/lib/stats/accueil";
 import { listerPlateformes } from "@/lib/stats/plateformes";
 import type { Action, Ajout, Avancement, Demandes, Reponse, Requete, VueFichier } from "./protocole";
@@ -197,6 +203,30 @@ const actions: {
   },
   async accueil({ plateformes, fuseau }) {
     return calculerAccueil(exiger(), plateformes, fuseauDe(fuseau));
+  },
+  async top({ plateformes, fuseau, ...demande }) {
+    return calculerTop(exiger(), plateformes, fuseauDe(fuseau), demande);
+  },
+  async fiche({ plateformes, fuseau, genre, reference }) {
+    return calculerFiche(exiger(), plateformes, fuseauDe(fuseau), genre, reference);
+  },
+  async redecouverte({ plateformes, fuseau, niveau }) {
+    return redecouvrir(exiger(), plateformes, fuseauDe(fuseau), niveau);
+  },
+  async evolution({ plateformes, fuseau }) {
+    return calculerEvolution(exiger(), plateformes, fuseauDe(fuseau));
+  },
+  async comparaison({ plateformes, fuseau, artistes }) {
+    return comparerArtistes(exiger(), plateformes, fuseauDe(fuseau), artistes);
+  },
+  async genres({ plateformes, corrections }) {
+    return calculerGenres(exiger(), plateformes, corrections);
+  },
+  async genre({ plateformes, fuseau, corrections, nom, page }) {
+    return detaillerGenre(exiger(), plateformes, fuseauDe(fuseau), corrections, nom, page);
+  },
+  async moments({ plateformes, fuseau }) {
+    return calculerMoments(exiger(), plateformes, fuseauDe(fuseau));
   },
 };
 
