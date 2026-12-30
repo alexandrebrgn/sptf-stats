@@ -9,7 +9,9 @@
     "lint": "eslint",
     "typecheck": "next typegen && tsc --noEmit",
     "test": "vitest run",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "test:comptes": "node tests/avec-supabase.mjs npm run build && node tests/avec-supabase.mjs playwright test",
+    "dev:comptes": "node tests/avec-supabase.mjs next dev -H 127.0.0.1"
   },
   "dependencies": {
     "@hugeicons/core-free-icons": "^4.5.2",
