@@ -7,6 +7,8 @@ export const heures = (ms: number) => Math.round(ms / 3_600_000);
 
 const MOIS = "janvier février mars avril mai juin juillet août septembre octobre novembre décembre".split(" ");
 export const nomMois = (m: string) => `${MOIS[Number(m.slice(5)) - 1]} ${m.slice(0, 4)}`;
+const COURTS = "janv. févr. mars avr. mai juin juil. août sept. oct. nov. déc.".split(" ");
+export const moisCourt = (m: string) => `${COURTS[Number(m.slice(5)) - 1]} ${m.slice(0, 4)}`;
 export const majuscule = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 const longue = new Intl.DateTimeFormat("fr-FR", { timeZone: "UTC", day: "numeric", month: "long", year: "numeric" });

@@ -105,9 +105,9 @@ export const useEtat = create<Etat>()((set, get) => {
           plateformes,
           choix: plateformes.map((p) => p.nom).filter((n) => !connues.has(n) || choix.includes(n)),
           choixValide: false,
+          avancement: null,
         });
         await recalculer();
-        set({ avancement: null });
       } catch (e) {
         signaler(e);
       }
